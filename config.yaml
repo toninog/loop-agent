@@ -1,0 +1,86 @@
+# Loop-Agent configuration (example).
+#
+# Precedence: built-in defaults -> this file -> environment overrides.
+# Environment overrides use LOOPAGENT__SECTION__FIELD, e.g.
+#   LOOPAGENT__AGENT__MODEL__NAME=gpt-5.5
+# Provider API keys are NEVER stored here -- only the NAME of the env var that
+# holds them (api_key_env). Telegram credentials likewise come from env vars.
+
+goal:
+  model:
+    provider: openai_compatible
+    name: gpt-4o-mini
+    api_key_env: OPENAI_API_KEY
+    temperature: 0.2
+    max_tokens: 4000
+
+goal_evaluator:
+  model:
+    provider: openai_compatible
+    name: gpt-4o-mini
+    api_key_env: OPENAI_API_KEY
+    temperature: 0.1
+    max_tokens: 8000
+  limits:
+    max_evaluator_retries: 2
+
+agent:
+  model:
+    provider: openai_compatible
+    name: gpt-4o
+    api_key_env: OPENAI_API_KEY
+    base_url: https://api.openai.com/v1
+    temperature: 0.2
+    max_tokens: 16000
+  workspace:
+    default: current_working_directory
+  limits:
+    max_iterations: 10
+    max_runtime_minutes: 90
+    max_consecutive_failures: 3
+    max_command_runtime_seconds: 120
+    max_tokens: 0        # 0 = unlimited
+    max_cost: 0.0        # 0 = unlimited
+  tools:
+    shell: true
+    file_edit: true
+    file_delete: false
+    network: false
+    pytest: true
+    browser: false
+    playwright: false
+    package_install: false
+    git: false
+  safety:
+    allow_file_delete: false
+    allow_shell_commands: true
+    allow_network: false
+    allow_package_install: false
+    allow_git_commit: false
+    require_confirmation_for_destructive_actions: true
+    max_files_without_gate: 10
+
+judge:
+  model:
+    provider: openai_compatible
+    name: gpt-4o
+    api_key_env: OPENAI_API_KEY
+    temperature: 0.0
+    max_tokens: 12000
+  limits:
+    max_runtime_minutes: 30
+    max_judge_retries: 2
+  tools:
+    shell: true
+    file_edit: false
+    pytest: true
+    browser: false
+    playwright: false
+    screenshot_eval: false
+
+telegram:
+  enabled: false
+  bot_token_env: TELEGRAM_BOT_TOKEN
+  chat_id_env: TELEGRAM_CHAT_ID
+
+runs_dir: .runs

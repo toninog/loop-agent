@@ -1,0 +1,80 @@
+# Loop-Agent active configuration.
+# API keys come from .env (loaded automatically on startup).
+
+goal:
+  model:
+    provider: openai_compatible
+    name: deepseek-ai/DeepSeek-V4-Pro
+    api_key_env: TOGETHER_API_KEY
+    base_url: https://api.together.xyz/v1
+    temperature: 0.2
+
+goal_evaluator:
+  model:
+    provider: openai_compatible
+    name: deepseek-ai/DeepSeek-V4-Pro
+    api_key_env: TOGETHER_API_KEY
+    base_url: https://api.together.xyz/v1
+    temperature: 0.1
+    max_tokens: 8000
+  limits:
+    max_evaluator_retries: 2
+
+agent:
+  model:
+    provider: openai_compatible
+    name: deepseek-ai/DeepSeek-V4-Pro
+    api_key_env: TOGETHER_API_KEY
+    base_url: https://api.together.xyz/v1
+    temperature: 0.2
+    max_tokens: 16000
+  workspace:
+    projects_dir: /data/development
+  limits:
+    max_iterations: 20
+    max_runtime_minutes: 90
+    max_consecutive_failures: 3
+    max_command_runtime_seconds: 120
+  tools:
+    shell: true
+    file_edit: true
+    file_delete: true
+    network: true
+    pytest: true
+    browser: true
+    playwright: true
+    screenshot_eval: true
+    package_install: true
+    git: false
+  safety:
+    allow_file_delete: false
+    allow_shell_commands: true
+    allow_network: true
+    allow_package_install: false
+    allow_git_commit: false
+    require_confirmation_for_destructive_actions: true
+
+judge:
+  model:
+    provider: openai_compatible
+    name: deepseek-ai/DeepSeek-V4-Pro
+    api_key_env: TOGETHER_API_KEY
+    base_url: https://api.together.xyz/v1
+    temperature: 0.0
+    max_tokens: 12000
+  limits:
+    max_judge_retries: 2
+  tools:
+    shell: true
+    file_edit: false
+    pytest: true
+    browser: true
+    playwright: true
+    screenshot_eval: true
+
+telegram:
+  enabled: true
+  bot_token_env: TELEGRAM_BOT_TOKEN
+  chat_id_env: TELEGRAM_CHAT_ID
+
+runs_dir: .runs
