@@ -71,10 +71,13 @@ class LoopAgentApp(App[None]):
     Screen { layout: vertical; }
     #quadrants { layout: grid; grid-size: 2 2; grid-gutter: 1; height: 1fr; }
     QuadrantPanel { border: round $primary; height: 100%; }
+    QuadrantPanel:focus-within { border: heavy $accent; }
+    QuadrantPanel:focus-within Label { background: $accent 20%; }
     QuadrantPanel Label { padding: 0 1; }
     RichLog { height: 1fr; }
     #status-bar { height: auto; padding: 0 1; background: $panel; color: $text; }
     #goal-input { dock: bottom; }
+    #goal-input:focus { border: heavy $accent; }
     """
 
     BINDINGS = [
@@ -309,6 +312,7 @@ class LoopAgentApp(App[None]):
                 "/status [N] — last N project run events (default 10)\n"
                 "/log [N] — last N app-level log lines (default 10)\n"
                 "/pause /resume /cancel — run control\n"
+                "/clear — reset all state and start fresh\n"
                 "/project — show active project\n"
                 "/project create <name> — create & switch\n"
                 "/project list — list projects\n"
@@ -319,6 +323,9 @@ class LoopAgentApp(App[None]):
             )
         elif command.startswith("project"):
             await self._handle_telegram_project(msg.text)
+        elif command == "clear":
+            self._schedule_action(self._handle_clear_command)
+            await self._send_telegram_reply("Cleared. Ready for a new goal.")
         else:
             await self._send_telegram_reply(f"Unknown command: /{command}. Try /help.")
 
@@ -475,8 +482,15 @@ class LoopAgentApp(App[None]):
         if not summaries:
             self._panel("goal").write_line("Type a free-text goal below and submit.")
             return
-        # Check the latest run — only resume if its workspace matches ours.
+        # Check the latest run — only resume if it's actually resumable and its
+        # workspace matches ours.
         latest = summaries[-1]
+        if not latest.resumable:
+            self._panel("goal").write_line(
+                f"[dim]Last run ({latest.run_id}) already {latest.phase}.[/dim]"
+            )
+            self._panel("goal").write_line("Type a free-text goal below and submit.")
+            return
         if latest.goal:
             info = load_resume(self._config.runs_dir, latest.run_id)
             if info and info.state:
@@ -667,6 +681,10 @@ class LoopAgentApp(App[None]):
         # Handle /project commands from the TUI input.
         if text.startswith("/project"):
             self._handle_project_command(text)
+            return
+        # Handle /clear command — reset all internal state for a fresh start.
+        if text.startswith("/clear"):
+            self._handle_clear_command()
             return
         if self._awaiting_clarification:
             self._panel("goal_evaluator").write_line(f"[cyan]Answer:[/cyan] {text}")
@@ -964,3 +982,55 @@ class LoopAgentApp(App[None]):
         self._input_mode = "goal"
         self._set_input_mode("goal")
         self._refresh_status()
+
+    def _handle_clear_command(self) -> None:
+        """Reset all internal state so the user can start fresh.
+
+        This clears the goal, quadrant logs, run state, orchestrator, and
+        workspace/project selection without touching any project files or
+        workspace contents.
+        """
+        # Tear down the current orchestrator cleanly.
+        if self._orch is not None:
+            self._orch.teardown()
+        self._orch = None
+        self._paths = None
+
+        # Reset workspace to the default (config or CWD) and clear project.
+        self._active_project = None
+        self._workspace = resolve_workspace(self._config.agent.workspace)
+
+        # Reset run control flags.
+        self._paused = False
+        self._awaiting_clarification = False
+
+        # Drain any stale items from clarification/approval queues so they
+        # don't leak into the next run.
+        while not self._clarification_queue.empty():
+            try:
+                self._clarification_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+        while not self._approval_queue.empty():
+            try:
+                self._approval_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+
+        # Clear all quadrant panels (logs + status badges).
+        for quadrant in ("goal", "goal_evaluator", "agent", "judge"):
+            panel = self._panel(quadrant)
+            panel.log_widget.clear()
+            panel.set_status(QuadrantStatus.IDLE)
+
+        # Reset input mode to goal entry and focus the input.
+        self._input_mode = "goal"
+        self._set_input_mode("goal")
+        self._refresh_status()
+        self.query_one("#goal-input", Input).focus()
+
+        # Show a confirmation so the user knows it worked.
+        self._panel("goal").write_line(
+            f"[green]Cleared.[/green] Workspace: {self._workspace}"
+        )
+        self._panel("goal").write_line("Type a free-text goal below and submit.")
